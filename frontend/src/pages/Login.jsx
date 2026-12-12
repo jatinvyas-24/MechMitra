@@ -1,21 +1,82 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/mechmitra-logo.jpeg";
+import { useAuth } from "../auth/useAuth";
 
-function Login() {
-  const [authMode, setAuthMode] = useState("login");
+function Login({ mode }) {
   const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successScreen, setSuccessScreen] = useState(null);
+  const { login, register } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const isSignup = authMode === "signup";
+  const isSignup = mode === "signup";
+  const visibleFeedback = feedback || (
+    location.state?.notice
+      ? { type: "success", message: location.state.notice }
+      : null
+  );
 
-  function handleSubmit(event) {
+  useEffect(() => {
+    if (!successScreen) return undefined;
+
+    const redirectTimer = window.setTimeout(() => {
+      navigate(successScreen.redirectTo, {
+        replace: true,
+        ...(successScreen.locationState ? { state: successScreen.locationState } : {}),
+      });
+    }, 1500);
+
+    return () => window.clearTimeout(redirectTimer);
+  }, [successScreen, navigate]);
+
+  async function handleSubmit(event) {
     event.preventDefault();
-    setMessage(
-      isSignup
-        ? "Account details are ready to connect with the backend."
-        : "Login details are ready to connect with the backend."
-    );
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const email = formData.get("email");
+    const password = formData.get("password");
+
+    setFeedback(null);
+    setIsSubmitting(true);
+
+    try {
+      const user = isSignup
+        ? await register({
+            name: formData.get("name"),
+            email,
+            password,
+          })
+        : await login({ email, password });
+
+      form.reset();
+      if (isSignup) {
+        setSuccessScreen({
+          message: "Account created successfully",
+          redirectTo: "/login",
+          locationState: {
+            notice: `Account created successfully for ${user.email}. Please log in.`,
+          },
+        });
+      } else {
+        setFeedback(null);
+        setSuccessScreen({
+          message: `Welcome, ${user.name}`,
+          redirectTo: "/",
+        });
+      }
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error instanceof TypeError
+          ? "Could not reach the backend. Make sure the API is running and try again."
+          : error.message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -73,7 +134,7 @@ function Login() {
                     name="password"
                     autoComplete={isSignup ? "new-password" : "current-password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     className="min-w-0 flex-1 px-4 text-sm text-slate-900 outline-none"
                     placeholder="Enter password"
                   />
@@ -101,15 +162,25 @@ function Login() {
 
               <button
                 type="submit"
-                className="flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-slate-950 transition hover:bg-amber-500"
+                disabled={isSubmitting || Boolean(successScreen)}
+                className="flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-slate-950 transition hover:bg-amber-500 disabled:cursor-wait disabled:opacity-70"
               >
-                {isSignup ? "Create Account" : "Login"}
+                {isSubmitting
+                  ? (isSignup ? "Creating account..." : "Signing in...")
+                  : (isSignup ? "Create Account" : "Login")}
               </button>
             </form>
 
-            {message && (
-              <p className="mt-4 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-800">
-                {message}
+            {visibleFeedback && (
+              <p
+                role={visibleFeedback.type === "error" ? "alert" : "status"}
+                className={`mt-4 rounded-lg border px-4 py-3 text-sm font-semibold ${
+                  visibleFeedback.type === "error"
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-cyan-200 bg-cyan-50 text-cyan-800"
+                }`}
+              >
+                {visibleFeedback.message}
               </p>
             )}
 
@@ -118,8 +189,8 @@ function Login() {
               <button
                 type="button"
                 onClick={() => {
-                  setAuthMode(isSignup ? "login" : "signup");
-                  setMessage("");
+                  setFeedback(null);
+                  navigate(isSignup ? "/login" : "/register");
                 }}
                 className="font-extrabold text-cyan-700 hover:text-cyan-900"
               >
@@ -129,6 +200,30 @@ function Login() {
           </div>
         </div>
       </section>
+
+      {successScreen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-white px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="login-success-mark flex size-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-12">
+              <path
+                className="login-success-check"
+                d="m5 12.5 4.5 4.5L19 7"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <h2 className="text-2xl font-extrabold text-slate-900">
+            {successScreen.message}
+          </h2>
+        </div>
+      )}
     </main>
   );
 }
