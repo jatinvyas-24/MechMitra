@@ -39,8 +39,10 @@ export default function AuthProvider({ children }) {
     };
   }, []);
 
-  const register = useCallback(async (credentials) => {
-    const result = await registerAccount(credentials);
+  const register = registerAccount;
+
+  const login = useCallback(async (credentials, accountType) => {
+    const result = await loginAccount(credentials, accountType);
     setAuth({
       user: result.user,
       accessToken: result.accessToken,
@@ -49,14 +51,11 @@ export default function AuthProvider({ children }) {
     return result.user;
   }, []);
 
-  const login = useCallback(async (credentials) => {
-    const result = await loginAccount(credentials);
-    setAuth({
-      user: result.user,
-      accessToken: result.accessToken,
-      isRestoring: false,
-    });
-    return result.user;
+  const updateUser = useCallback((userUpdates) => {
+    setAuth((current) => ({
+      ...current,
+      user: current.user ? { ...current.user, ...userUpdates } : current.user,
+    }));
   }, []);
 
   const logout = useCallback(async () => {
@@ -111,8 +110,8 @@ export default function AuthProvider({ children }) {
   }, [auth.accessToken]);
 
   const value = useMemo(
-    () => ({ ...auth, register, login, logout, authenticatedRequest }),
-    [auth, register, login, logout, authenticatedRequest],
+    () => ({ ...auth, register, login, logout, updateUser, authenticatedRequest }),
+    [auth, register, login, logout, updateUser, authenticatedRequest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -3,12 +3,14 @@ import { NavLink } from "react-router-dom";
 import logo from "../assets/mechmitra-logo.jpeg";
 import { useAuth } from "../auth/useAuth";
 
-const navItems = [["Home", "/"], ["About", "/about"], ["Features", "/features"], ["Contact", "/contact"]];
+const mainNavItems = [["Home", "/"], ["About", "/about"], ["Features", "/features"], ["Contact", "/contact"]];
+const guestNavItems = [...mainNavItems, ["Mechanic Login", "/mechanic/login"]];
 
 function getAvailableDropdownWidth(button) {
   if (!button) return 480;
 
-  const availableWidth = window.innerWidth - button.getBoundingClientRect().left - 16;
+  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+  const availableWidth = viewportWidth - button.getBoundingClientRect().left - 24;
   return Math.max(0, Math.min(480, availableWidth));
 }
 
@@ -28,6 +30,7 @@ function Navbar() {
   const [dropdownWidth, setDropdownWidth] = useState(480);
   const [notificationState, setNotificationState] = useState({ userId: null, count: 0 });
   const { user, accessToken, logout, isRestoring, authenticatedRequest } = useAuth();
+  const navItems = !user && !isRestoring ? guestNavItems : mainNavItems;
   const profileMenuRef = useRef(null);
   const profileButtonRef = useRef(null);
   const userId = user?.id;
@@ -197,13 +200,18 @@ function Navbar() {
                   <div className="my-4 border-t border-slate-200" />
 
                   <div className="space-y-1" aria-label="Profile options">
-                    <div className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-[15px] font-medium text-slate-800">
+                    <NavLink
+                      to="/profile"
+                      role="menuitem"
+                      onClick={closeMenu}
+                      className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-[15px] font-medium text-slate-800 transition hover:bg-slate-50"
+                    >
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5 text-slate-600">
                         <circle cx="12" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.7" />
                         <path d="M5 20c.6-3.4 3.1-5.1 7-5.1s6.4 1.7 7 5.1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
                       </svg>
                       My Profile
-                    </div>
+                    </NavLink>
                     <div className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-[15px] font-medium text-slate-800">
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5 text-slate-600">
                         <path d="M10 3h4l.5 2.2 1.8 1.1 2.1-.7 2 3.5-1.6 1.6v2.1l1.6 1.6-2 3.5-2.1-.7-1.8 1.1L14 21h-4l-.5-2.2-1.8-1.1-2.1.7-2-3.5 1.6-1.6v-2.1L3.6 9.6l2-3.5 2.1.7 1.8-1.1L10 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

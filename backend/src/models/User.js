@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import mechanicProfileSchema from './mechanicProfileSchema.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -17,6 +18,17 @@ const userSchema = new mongoose.Schema(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
+    emailVerified: {
+      type: Boolean,
+      default: true,
+    },
+    mobileNumber: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: '',
+    },
+    mechanicProfile: mechanicProfileSchema,
     passwordHash: {
       type: String,
       required: true,

@@ -6,31 +6,31 @@ const Services = () => {
     title: "Bike Repair",
     description: "Quick roadside help for two-wheelers",
     icon: "\uD83C\uDFCD\uFE0F",
-    to: "/services/bike-repair",
+    request: { vehicleType: "Bike" },
   },
   {
     title: "Car Repair",
     description: "Trusted mechanics for car breakdowns",
     icon: "\uD83D\uDE97",
-    to: "/services/car-repair",
+    request: { vehicleType: "Car" },
   },
   {
     title: "Tyre Repair",
     description: "Flat tyre puncture and wheel support",
     icon: "\uD83D\uDEDE",
-    to: "/services/tyre-repair",
+    request: { problemType: "Tyre Puncture" },
   },
   {
     title: "Battery Assistance",
     description: "Jump-starts and battery issue checks",
     icon: "\uD83D\uDD0B",
-    to: "/services/battery-assistance",
+    request: { problemType: "Battery Issue" },
   },
   {
     title: "Engine Repair",
     description: "On-demand support for engine trouble",
     icon: "\uD83D\uDD27",
-    to: "/services/engine-repair",
+    request: { problemType: "Engine Problem" },
   },
 ];
 
@@ -48,7 +48,8 @@ const Services = () => {
             {topServices.map((service) => (
               <Link
                 key={service.title}
-                to={service.to}
+                to="/request"
+                state={{ service: service.request }}
                 className="flex min-h-[160px] items-start justify-between gap-4 rounded-lg bg-slate-50 px-5 py-7 shadow-sm ring-1 ring-slate-100 transition hover:-translate-y-1 hover:shadow-md sm:min-h-[182px] sm:items-center sm:px-8"
               >
                 <div className="min-w-0">

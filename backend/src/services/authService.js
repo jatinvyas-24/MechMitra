@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import RefreshSession from '../models/RefreshSession.js';
+import { validatePasswordResetConfig } from './passwordResetService.js';
 
 const TOKEN_ISSUER = 'mechmitra-api';
 const TOKEN_AUDIENCE = 'mechmitra-client';
@@ -26,6 +27,7 @@ function tokenConfig() {
 
 export function validateAuthConfig() {
   const config = tokenConfig();
+  validatePasswordResetConfig();
 
   for (const [name, value] of [
     ['ACCESS_TOKEN_SECRET', config.accessSecret],
@@ -70,7 +72,7 @@ function createAccessToken(userId) {
   );
 }
 
-async function createRefreshToken(userId, familyId = randomUUID()) {
+async function createRefreshToken(userId, familyId = randomUUID(), rememberMe = true) {
   const { refreshSecret, refreshTtlSeconds } = tokenConfig();
   const tokenId = randomUUID();
   const refreshToken = jwt.sign(
@@ -91,15 +93,16 @@ async function createRefreshToken(userId, familyId = randomUUID()) {
     tokenId,
     familyId,
     tokenHash: hashToken(refreshToken),
+    rememberMe,
     expiresAt: new Date(Date.now() + refreshTtlSeconds * 1000),
   });
 
   return { refreshToken, tokenId, session };
 }
 
-export async function createTokenPair(userId) {
+export async function createTokenPair(userId, { rememberMe = true } = {}) {
   const accessToken = createAccessToken(userId);
-  const { refreshToken } = await createRefreshToken(userId);
+  const { refreshToken } = await createRefreshToken(userId, randomUUID(), rememberMe);
   return { accessToken, refreshToken };
 }
 
@@ -148,7 +151,8 @@ export async function rotateRefreshToken(refreshToken) {
   }
 
   const accessToken = createAccessToken(payload.sub);
-  const replacement = await createRefreshToken(payload.sub, currentSession.familyId);
+  const rememberMe = currentSession.rememberMe !== false;
+  const replacement = await createRefreshToken(payload.sub, currentSession.familyId, rememberMe);
   const revokedSession = await RefreshSession.findOneAndUpdate(
     {
       _id: currentSession._id,
@@ -162,7 +166,7 @@ export async function rotateRefreshToken(refreshToken) {
         replacedByTokenId: replacement.tokenId,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!revokedSession) {
@@ -174,6 +178,7 @@ export async function rotateRefreshToken(refreshToken) {
     accessToken,
     refreshToken: replacement.refreshToken,
     userId: payload.sub,
+    rememberMe,
   };
 }
 

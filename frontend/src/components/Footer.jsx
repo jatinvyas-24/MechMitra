@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 const quickLinks = [["Home", "/"], ["About", "/about"], ["Features", "/features"], ["Contact", "/contact"]];
 const customerLinks = [["Find a Mechanic", "/#finder"], ["Request Service", "/#finder"], ["Track Mechanic", "/features"], ["Service History", "/login"]];
-const mechanicLinks = [["Become a Mechanic", "/contact"], ["Mechanic Login", "/login"], ["Manage Requests", "/login"], ["Earnings", "/features"]];
+const mechanicLinks = [["Become a Mechanic", "/mechanic/signup"], ["Mechanic Login", "/mechanic/login"], ["Manage Requests", "/login"], ["Earnings", "/features"]];
 const supportLinks = [["Help Center", "/contact"], ["Contact Us", "/contact"], ["Privacy Policy", "/privacy"], ["Terms & Conditions", "/terms"]];
 
 function FooterColumn({ title, links }) {

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import heroImage from "../assets/mechmitra-hero.jpeg";
@@ -21,13 +22,12 @@ function Home() {
               Get quick roadside assistance from trusted mechanics near you. Share your problem and location, and get the right mechanic on the way.
             </p>
 
-            <button
-              type="button"
-              onClick={() => document.getElementById("services")?.scrollIntoView({ behavior: "smooth" })}
+            <Link
+              to="/request"
               className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-slate-900 transition hover:bg-amber-500 sm:w-auto"
             >
               Get Mechanic Help
-            </button>
+            </Link>
           </div>
         </div>
 

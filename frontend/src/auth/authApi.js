@@ -25,15 +25,15 @@ export async function apiRequest(path, options = {}) {
   return payload;
 }
 
-export function registerAccount(credentials) {
-  return apiRequest('/api/auth/register', {
+export function registerAccount(credentials, accountType) {
+  return apiRequest(accountType === 'mechanic' ? '/api/auth/mechanic/signup' : '/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(credentials),
   });
 }
 
-export function loginAccount(credentials) {
-  return apiRequest('/api/auth/login', {
+export function loginAccount(credentials, accountType) {
+  return apiRequest(accountType === 'mechanic' ? '/api/auth/mechanic/login' : '/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(credentials),
   });

@@ -1,142 +1,92 @@
-import { Link } from "react-router-dom";
-import Footer from "../components/Footer";
-import Navbar from "../components/Navbar";
-import heroImage from "../assets/mechmitra-hero.jpeg";
-import mechanicPartnerImage from "../assets/mechanic-partner.jpeg";
+import InfoPage, { ActionLink, InfoIcon, InfoLink, PageWidth, SectionLabel } from "../components/InfoPage";
+import roadsideImage from "../assets/roadside-assistance.jpg";
+import mechanicImage from "../assets/mechanic-partner.jpeg";
 
-const highlights = [
+const audiences = [
   {
-    value: "Fast",
-    label: "nearby help for urgent vehicle issues",
+    icon: "people",
+    title: "For drivers and riders",
+    body: "You know what you heard, saw or felt. A short description, a photo and a location pin can explain the problem even if you don’t know which part failed.",
   },
   {
-    value: "Trusted",
-    label: "mechanics matched for practical roadside work",
-  },
-  {
-    value: "Clear",
-    label: "service details shared before help is on the way",
+    icon: "wrench",
+    title: "For local mechanics",
+    body: "Knowing the vehicle, the symptoms and the nearest street helps a mechanic decide what tools to bring and whether a roadside repair is possible.",
   },
 ];
 
-const values = [
-  {
-    title: "Built for roadside stress",
-    description:
-      "MechMitra keeps the request flow simple so customers can explain the issue, share location, and get moving again.",
-  },
-  {
-    title: "Fair for local mechanics",
-    description:
-      "Mechanic partners get direct service opportunities from nearby customers without complicated discovery steps.",
-  },
-  {
-    title: "Focused on real repairs",
-    description:
-      "The platform is shaped around common breakdown moments like punctures, battery issues, engine trouble, and two-wheeler support.",
-  },
-];
-
-function About() {
+export default function About() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
-      <Navbar />
-
-      <section className="relative overflow-hidden bg-[#103a5a]">
-        <img
-          src={heroImage}
-          alt="A mechanic helping a customer with a vehicle"
-          className="absolute inset-0 h-full w-full object-cover opacity-30"
-        />
-        <div
-          className="absolute inset-0 bg-[linear-gradient(90deg,rgba(16,58,90,.98),rgba(16,58,90,.78),rgba(16,58,90,.36))]"
-          aria-hidden="true"
-        />
-        <div className="relative mx-auto flex min-h-[440px] max-w-[1440px] items-center px-4 py-12 sm:min-h-[520px] sm:px-10 sm:py-14 lg:px-[7vw]">
-          <div className="max-w-[720px] pb-4 text-white">
-            <p className="text-sm font-extrabold uppercase tracking-normal text-amber-300">
-              About MechMitra
-            </p>
-            <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-5xl lg:text-6xl">
-              Roadside help designed around real vehicle trouble.
+    <InfoPage>
+      <section className="bg-[#f3f7fb]">
+        <PageWidth className="grid items-center gap-9 py-10 sm:py-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14 lg:py-[5vw] 2xl:py-20">
+          <div>
+            <SectionLabel>About MechMitra</SectionLabel>
+            <h1 className="mt-5 text-[clamp(2.6rem,5vw,4.75rem)] font-extrabold leading-[1.08] tracking-[-0.045em]">
+              Your friend <span className="block text-cyan-700">on the road.</span>
             </h1>
-            <p className="mt-6 max-w-[620px] text-base leading-relaxed text-slate-100 sm:text-lg">
-              MechMitra connects customers with nearby mechanics for quick, practical support when a vehicle breaks down.
+            <p className="mt-5 max-w-lg text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
+              Mitra means friend. We built MechMitra to make finding a local mechanic feel as simple
+              as calling a friend when your bike or car breaks down.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/#services"
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-slate-950 transition hover:bg-amber-500 sm:w-auto"
-              >
-                Explore Services
-              </Link>
-              <Link
-                to="/contact"
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-white px-5 text-sm font-extrabold text-[#103a5a] transition hover:bg-slate-100 sm:w-auto"
-              >
-                Talk to Us
-              </Link>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <ActionLink to="/request">Get mechanic help</ActionLink>
+              <InfoLink to="/features" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#103a5a] hover:text-cyan-700">
+                Explore features <InfoIcon name="diagonal" className="size-4" />
+              </InfoLink>
             </div>
           </div>
-        </div>
+          <img
+            src={roadsideImage}
+            alt="A mechanic talking to a driver beside her car on a neighbourhood street"
+            width="1448" height="1086" fetchPriority="high"
+            className="aspect-[4/3] w-full rounded-3xl object-cover sm:rounded-[32px]"
+          />
+        </PageWidth>
       </section>
 
-      <section className="bg-white px-4 py-14 sm:px-10 sm:py-20 lg:px-[7vw]">
-        <div className="mx-auto grid max-w-[1440px] gap-10 lg:grid-cols-2 lg:items-center">
-          <div>
-            <h2 className="text-3xl font-extrabold leading-tight text-[#142139] sm:text-5xl">
-              Made for customers and mechanics.
-            </h2>
-            <p className="mt-5 max-w-[620px] text-base leading-relaxed text-slate-600 sm:text-lg">
-              Vehicle trouble is already frustrating. MechMitra gives customers a direct path to help and gives mechanics a cleaner way to receive service requests in their area.
+      <PageWidth className="grid gap-9 py-14 sm:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14 lg:py-24">
+        <section>
+          <SectionLabel>Why we built it</SectionLabel>
+          <h2 className="mt-4 max-w-md text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-[40px]">
+            “Do you know a mechanic nearby?”
+          </h2>
+          <p className="mt-5 max-w-lg leading-7 text-slate-600">
+            It’s an easy question on your own street. A few kilometres from home, even describing
+            where you’re parked can be hard. MechMitra starts with the details both sides need.
+          </p>
+        </section>
+        <div className="divide-y divide-slate-200">
+          {audiences.map(({ icon, title, body }) => (
+            <section key={title} className="flex items-start gap-4 py-7 first:pt-0 last:pb-0 sm:gap-5">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-cyan-50 text-cyan-700">
+                <InfoIcon name={icon} className="size-6" />
+              </span>
+              <div>
+                <h3 className="text-lg font-bold sm:text-xl">{title}</h3>
+                <p className="mt-2 text-[15px] leading-7 text-slate-600">{body}</p>
+              </div>
+            </section>
+          ))}
+        </div>
+      </PageWidth>
+
+      <PageWidth className="pb-14 sm:pb-20">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-slate-200 bg-[#f6f8fa]">
+          <img src={mechanicImage} alt="" loading="lazy"
+            className="absolute inset-y-0 right-0 -z-20 hidden h-full w-auto max-w-none sm:block" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-r from-[#f6f8fa] from-45% to-transparent to-75%" />
+          <div className="px-6 py-9 sm:w-[60%] sm:p-10 lg:p-14">
+            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">Run a local garage?</h2>
+            <p className="mt-3 max-w-md leading-7 text-slate-600">
+              Tell us where you work and the repairs you handle. We’d love to hear from mechanics who offer roadside assistance.
             </p>
+            <InfoLink to="/mechanic/signup" className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-xl bg-[#103a5a] px-5 text-sm font-bold text-white transition-colors hover:bg-[#0a2d48]">
+              Partner with us <InfoIcon name="arrow" className="size-[18px]" />
+            </InfoLink>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            {highlights.map((item) => (
-              <article
-                key={item.value}
-                className="rounded-lg bg-slate-50 p-5 shadow-sm ring-1 ring-slate-100"
-              >
-                <h3 className="text-2xl font-extrabold text-cyan-700">{item.value}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600">{item.label}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-[#eef4f8] px-4 py-14 sm:px-10 sm:py-20 lg:px-[7vw]">
-        <div className="mx-auto grid max-w-[1440px] gap-10 lg:grid-cols-2 lg:items-center">
-          <div className="overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
-            <img
-              src={mechanicPartnerImage}
-              alt="Mechanic partner standing beside a motorcycle with a tool kit"
-              className="h-full min-h-[260px] w-full object-cover object-right sm:min-h-[340px]"
-            />
-          </div>
-
-          <div>
-            <h2 className="text-3xl font-extrabold leading-tight text-[#142139] sm:text-5xl">
-              What guides us
-            </h2>
-            <div className="mt-8 space-y-4">
-              {values.map((value) => (
-                <article key={value.title} className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-200">
-                  <h3 className="text-xl font-extrabold text-slate-950">{value.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-                    {value.description}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
+        </section>
+      </PageWidth>
+    </InfoPage>
   );
 }
-
-export default About;

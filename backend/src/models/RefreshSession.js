@@ -23,6 +23,10 @@ const refreshSessionSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    rememberMe: {
+      type: Boolean,
+      default: true,
+    },
     expiresAt: {
       type: Date,
       required: true,

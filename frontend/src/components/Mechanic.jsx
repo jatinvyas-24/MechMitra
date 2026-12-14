@@ -24,7 +24,7 @@ function Mechanic() {
             Join Mechmitra and connect with customers who need vehicle repair and roadside assistance in your area.
           </p>
           <Link
-            to="/contact"
+            to="/mechanic/signup"
             className="mt-8 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-slate-900 transition hover:bg-amber-500 sm:w-auto"
           >
             Join as a Mechanic
