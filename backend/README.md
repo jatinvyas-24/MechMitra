@@ -3,6 +3,9 @@
 Express API using MongoDB and Mongoose. Requires Node.js 20 or newer and a
 MongoDB instance.
 
+See [Phase 1 infrastructure](PHASE1.md) for optional Kafka, Redis, authenticated
+Socket.IO, transaction readiness, local Docker Compose and verification commands.
+
 ## Setup
 
 1. Copy `.env.example` to `.env`.

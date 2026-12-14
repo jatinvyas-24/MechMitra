@@ -26,14 +26,19 @@ export function createInfrastructure(config) {
   let running = false;
   let checking;
 
-  async function connect() {
+  async function connect(onStage = () => {}) {
     if (config.enabled) {
+      onStage('MongoDB transaction check (writable replica set required)');
       const { transactions } = await checkDatabase();
       if (!transactions) throw new Error('A writable MongoDB replica set is required for dispatch.');
+      onStage('Redis connection');
       await redis.connect();
+      onStage('Kafka broker connection');
       await admin.connect();
+      onStage('Kafka topic verification');
       if (config.production) await checkTopics(admin, config.topics);
       else await ensureTopics(admin, config.topics);
+      onStage('Kafka producer connection');
       await producer.connect();
     }
     running = true;

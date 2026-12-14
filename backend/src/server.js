@@ -18,9 +18,9 @@ async function start() {
   const config = infrastructureConfig();
   stage = 'MongoDB connection';
   await connectDatabase();
-  stage = 'dispatch startup (check MongoDB topology, Redis and Kafka)';
+  stage = 'dispatch client initialization';
   app.locals.infrastructure = createInfrastructure(config);
-  await app.locals.infrastructure.connect();
+  await app.locals.infrastructure.connect((name) => { stage = name; });
   if (app.locals.draining) return;
   stage = 'HTTP and Socket.IO startup';
   app.locals.io = attachSocketServer(server, config.origin);
@@ -38,13 +38,21 @@ async function shutdown() {
   deadline.unref();
   await startup.catch(() => {});
   // Socket.IO closes its attached HTTP listener and drains active HTTP requests.
-  await app.locals.io?.close();
+  try {
+    await app.locals.io?.close();
+  } catch {
+    console.error('Unable to close Socket.IO cleanly.');
+    process.exitCode = 1;
+    server.close();
+  }
   const results = await Promise.allSettled([
     app.locals.infrastructure?.disconnect(), mongoose.disconnect(),
   ]);
   if (results.some((result) => result.status === 'rejected')) {
     console.error('A connection failed to close cleanly.');
     process.exitCode = 1;
+  } else {
+    clearTimeout(deadline);
   }
 }
 

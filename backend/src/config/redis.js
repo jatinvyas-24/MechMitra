@@ -6,6 +6,7 @@ export function createRedisConnection(url) {
     url,
     disableOfflineQueue: true,
     commandsQueueMaxLength: 1000,
+    commandOptions: { timeout: 3000 },
     socket: {
       connectTimeout: 3000,
       reconnectStrategy: (attempt) => attempt >= 4 ? false : 250 * (2 ** attempt),
