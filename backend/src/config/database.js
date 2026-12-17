@@ -20,7 +20,10 @@ export function transactionCapable(hello) {
 export async function checkDatabase() {
   if (mongoose.connection.readyState !== 1) throw new Error('MongoDB disconnected.');
   const hello = await mongoose.connection.db.admin().command({ hello: 1 }, { timeoutMS: 3000 });
-  return { connected: true, transactions: transactionCapable(hello) };
+  return {
+    connected: true, transactions: transactionCapable(hello),
+    standalone: !hello.setName && !hello.isreplicaset && hello.msg !== 'isdbgrid',
+  };
 }
 
 export function withTransaction(operation) {

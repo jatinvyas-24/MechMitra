@@ -11,9 +11,33 @@
     "dev": "node --watch src/server.js",
     "infra:topics": "node src/kafka/provision.js",
     "test:infra": "node --test test/infrastructure.test.js test/socket.test.js",
-    "smoke:infra": "node scripts/infra-smoke.js"
+    "smoke:infra": "node scripts/infra-smoke.js",
+    "test:presence": "node --test test/presence.test.js ../frontend/test/locationSession.test.js",
+    "smoke:presence": "node scripts/presence-smoke.js",
+    "worker:outbox": "node src/workers/outbox.js",
+    "test:outbox": "node --test test/outbox.test.js ../frontend/test/repairSubmission.test.js",
+    "smoke:outbox": "node scripts/outbox-smoke.js",
+    "worker:matching": "node src/workers/matching.js",
+    "test:matching": "node --test test/matching.test.js",
+    "smoke:matching": "node scripts/matching-smoke.js",
+    "worker:notifications": "node src/workers/notifications.js",
+    "test:notifications": "node --test test/notifications.test.js ../frontend/test/offers.test.js",
+    "smoke:notifications": "node scripts/notification-smoke.js",
+    "test:assignment": "node --test test/assignment.test.js",
+    "smoke:assignment": "node scripts/assignment-smoke.js",
+    "worker:expiry": "node src/workers/expiry.js",
+    "test:sync": "node --test test/repairSync.test.js ../frontend/test/repairSync.test.js",
+    "smoke:sync": "node scripts/sync-smoke.js",
+    "test:dispatch": "node --test test/*.test.js ../frontend/test/*.test.js",
+    "smoke:recovery": "node scripts/recovery-smoke.js",
+    "load:dispatch": "node scripts/dispatch-load.js",
+    "monitor:dispatch": "node scripts/dispatch-monitor.js",
+    "audit:flow": "node scripts/audit-flow.js",
+    "audit:races": "node scripts/audit-races.js"
   },
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@socket.io/redis-emitter": "^5.1.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -27,6 +51,7 @@
     "socket.io": "^4.8.3"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "socket.io-client": "^4.8.3"
   }
 }

@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/useAuth";
+import { currentOffers } from "./offerInbox";
+import { createRepairSync, removeOffer } from "./repairSync";
+import { listenForRepairs } from "./repairSocket";
+
+const updates = {
+  "repair:confirmed": "Assignment confirmed. Open your active repair to get started.",
+  "repair:unavailable": "Another mechanic accepted this request.",
+  "repair:expired": "A nearby repair request expired.",
+};
 
 export function useRepairs(view) {
-  const { authenticatedRequest, user } = useAuth();
+  const { authenticatedRequest, user, accessToken } = useAuth();
+  const [sync] = useState(createRepairSync);
+  const [notice, setNotice] = useState(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [connectionError, setConnectionError] = useState("");
@@ -17,12 +28,51 @@ export function useRepairs(view) {
     try {
       const result = await authenticatedRequest("/api/repairs/" + view);
       if (request !== version.current) return;
-      setData(result);
+      const next = sync.snapshot(view === "dashboard" ? { ...result, incoming: currentOffers(result.incoming) } : result);
+      if (!next) return;
+      setData(next);
       setConnectionError("");
     } catch (err) {
       if (request === version.current) setConnectionError(err.message || "Could not load repairs.");
     }
-  }, [authenticatedRequest, user, view]);
+  }, [authenticatedRequest, user, view, sync]);
+
+  const onChange = useCallback((action, hint) => {
+    if (!sync.receive(action, hint)) return;
+    if (view === "dashboard") {
+      setData((old) => removeOffer(old, hint));
+      setNotice({ message: updates[action] });
+    }
+    // Invalidate an older poll synchronously. Only REST supplies the job and contact details.
+    void refresh();
+  }, [view, refresh, sync]);
+
+  useEffect(() => {
+    if (view === "mine" && data?.realtimeRepairs && accessToken) {
+      return listenForRepairs(accessToken, refresh, onChange);
+    }
+  }, [view, data?.realtimeRepairs, accessToken, refresh, onChange]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // Expired offers disappear even during a network outage. All dashboard
+  // views, including the sidebar count, share this one list.
+  useEffect(() => {
+    if (!data?.incoming?.length) return;
+    let next = Infinity;
+    for (const offer of data.incoming) {
+      if (offer.offerId) next = Math.min(next, Date.parse(offer.expiresAt));
+    }
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => {
+      setData((old) => old && { ...old, incoming: currentOffers(old.incoming) });
+    }, Math.max(0, next - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [data?.incoming]);
 
   useEffect(() => {
     if (!user) return;
@@ -45,13 +95,13 @@ export function useRepairs(view) {
     };
   }, [refresh, user]);
 
-  async function run(path, body = {}, method = "POST") {
+  async function send(path, body = {}, method = "POST", headers) {
     if (submitting.current) return false;
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await authenticatedRequest("/api/repairs" + path, { method, body: JSON.stringify(body) });
+      const result = await authenticatedRequest(path, { method, headers, body: JSON.stringify(body) });
       return result ?? true;
     } catch (err) {
       setError(err.message || "Could not save changes.");
@@ -63,5 +113,8 @@ export function useRepairs(view) {
     }
   }
 
-  return { data, busy, run, refresh, error: error || connectionError, clearError: () => setError("") };
+  const run = (path, ...args) => send("/api/repairs" + path, ...args);
+  const acceptOffer = (job) => send("/api/v1/requests/" + job._id + "/accept", { offerId: job.offerId });
+  return { data, busy, run, acceptOffer, refresh, onChange, notice: notice?.message,
+    error: error || connectionError, clearError: () => setError("") };
 }

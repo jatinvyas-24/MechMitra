@@ -1,13 +1,14 @@
 import User from '../models/User.js';
-import Repair, { stages } from '../models/Repair.js';
+import Repair, { activeStatuses, dispatchStatus, searchable, stages, validPosition } from '../models/Repair.js';
 import MechanicPresence from '../models/MechanicPresence.js';
 import Notification from '../models/Notification.js';
 import SupportTicket from '../models/SupportTicket.js';
 import { AuthError } from '../services/authService.js';
-import { supportedVehicles } from '../models/mechanicProfileSchema.js';
+import { parseRepair, submitRepair } from '../services/repairRequest.js';
+import { declineOffer, distance, incomingOffers } from '../services/repairOffers.js';
+import { acceptRequest, finishRepair, parseAcceptance } from '../services/assignment.js';
 
 const radiusKm = 20;
-const activeStatuses = stages.slice(0, -1);
 const privateFields = '-declinedBy -__v';
 const contact = 'name mobileNumber';
 
@@ -23,8 +24,7 @@ function text(value, max, optional = false) {
 }
 
 function position(value) {
-  check(Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
-    && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90, 'A valid location is required.');
+  check(validPosition(value), 'A valid location is required.');
   return value;
 }
 
@@ -47,13 +47,16 @@ function mechanic(req) {
   return req.account;
 }
 
-function livePosition(id) {
+function livePosition(req, id) {
+  const presence = req.app.locals.infrastructure?.presence;
+  if (presence) return presence.read(id);
   return MechanicPresence.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
 }
 
 function nearby(account, point) {
   return {
-    status: 'requested',
+    ...searchable(),
+    matchedAt: null, offerCount: null, assignedMechanicId: null,
     customer: { $ne: account._id },
     declinedBy: { $ne: account._id },
     vehicleType: { $in: account.mechanicProfile.vehicleTypes },
@@ -61,21 +64,27 @@ function nearby(account, point) {
   };
 }
 
-function distance([x, y], [lon, lat]) {
-  const rad = Math.PI / 180;
-  const h = Math.sin((lat - y) * rad / 2) ** 2
-    + Math.cos(y * rad) * Math.cos(lat * rad) * Math.sin((lon - x) * rad / 2) ** 2;
-  return Math.round(127420 * Math.asin(Math.sqrt(Math.min(1, h)))) / 10;
-}
-
 export async function setAvailability(req, res) {
   const { _id } = mechanic(req);
-  if (req.body?.online === false) {
+  const presence = req.app.locals.infrastructure?.presence;
+  const online = req.body?.online;
+  check(typeof online === 'boolean', 'Choose online or offline.');
+  const point = online && position(req.body.position);
+  if (presence) {
+    // Older HTTP clients have no device timestamp or accuracy. Preserve their
+    // dashboard session without adding unverified coordinates to the GEO index.
+    if (!online) await presence.offline(_id);
+    else {
+      const result = await presence.update(_id, 'http', {
+        longitude: point[0], latitude: point[1], timestamp: Date.now(),
+      }, { online: true });
+      check(result.ok, 'Availability changed. Refresh the dashboard.', 409);
+    }
+  } else if (!online) {
     await MechanicPresence.deleteOne({ _id });
   } else {
-    check(req.body?.online === true, 'Choose online or offline.');
     await MechanicPresence.updateOne({ _id }, {
-      $set: { position: position(req.body.position), expiresAt: new Date(Date.now() + 90000) },
+      $set: { position: point, expiresAt: new Date(Date.now() + 90000) },
     }, { upsert: true });
   }
   res.status(204).end();
@@ -83,33 +92,34 @@ export async function setAvailability(req, res) {
 
 export async function createRepair(req, res) {
   check(!req.account.mechanicProfile, 'Only customers can request service.', 403);
-  const { vehicleType, preference, problem, description, photos = [] } = req.body ?? {};
-  check(supportedVehicles.includes(vehicleType), 'Choose Bike or Car.');
-  check(['Normal', 'Urgent'].includes(preference), 'Select a service preference.');
-  check(Array.isArray(photos) && photos.length <= 3 && photos.every((image) =>
-    typeof image === 'string' && image.length <= 1400000 && image.startsWith('data:image/jpeg;base64,/9j/')
-    && /^[A-Za-z0-9+/]+={0,2}$/.test(image.slice(23))), 'Upload up to three valid photos.');
-  const repair = await Repair.create({
-    customer: req.account._id, vehicleType, preference, position: position(req.body.position),
-    problem: text(problem, 120), description: text(description, 2000, true),
-    photos, photoCount: photos.length,
-  });
-  res.status(201).json({ id: repair.id });
+  const fields = parseRepair(req.body, req.get('Idempotency-Key'), req.app.locals.repairOptions);
+  // A Phase 3 client must never receive a successful transactional response
+  // from a standalone deployment. Only the old form contract is supported there.
+  check(!req.app.locals.repairOptions?.standalone || !Object.hasOwn(req.body, 'serviceType'),
+    'Transactional repairs require a MongoDB replica set.', 503);
+  const { id, replayed } = await submitRepair(req.account._id, fields, req.app.locals.repairOptions);
+  if (replayed) res.set('Idempotency-Replayed', 'true');
+  res.status(201).json({ id });
 }
 
 export async function customerRepair(req, res) {
   check(!req.account.mechanicProfile, 'Only customers can view this page.', 403);
   const job = await Repair.findOne({ customer: req.account._id }).sort({ createdAt: -1 })
     .select(privateFields).populate('mechanic', contact).lean();
+  if (job) job.dispatchStatus = dispatchStatus(job);
   const presence = job?.mechanic && job.status === 'on_the_way'
-    ? await livePosition(job.mechanic._id) : null;
-  res.json({ job, mechanicPosition: presence?.position });
+    ? await livePosition(req, job.mechanic._id) : null;
+  res.json({
+    job, mechanicPosition: presence?.position,
+    realtimeRepairs: Boolean(req.app.locals.repairOptions?.dispatch),
+    transactionalRepairs: !req.app.locals.repairOptions?.standalone,
+  });
 }
 
 export async function dashboard(req, res) {
   const account = mechanic(req);
   const [presence, active, history, notices] = await Promise.all([
-    livePosition(account._id),
+    livePosition(req, account._id),
     Repair.findOne({ mechanic: account._id, status: { $in: activeStatuses } })
       .select(privateFields).populate('customer', contact).lean(),
     Repair.find({ mechanic: account._id, status: 'completed' })
@@ -118,7 +128,12 @@ export async function dashboard(req, res) {
     Notification.find({ userId: account._id }).sort({ createdAt: -1 }).limit(50).lean(),
   ]);
   let incoming = [];
-  if (presence && !active) {
+  const options = req.app.locals.repairOptions;
+  if (options?.dispatch) {
+    if (!active && presence?.availability === 'available') {
+      incoming = await incomingOffers(account, presence.position);
+    }
+  } else if (presence && presence.availability !== 'busy' && !active) {
     const offers = await Repair.find(nearby(account, presence.position))
       .select('vehicleType problem preference position createdAt photoCount')
       .sort({ preference: -1, createdAt: -1 }).limit(50).lean();
@@ -126,7 +141,11 @@ export async function dashboard(req, res) {
       ...offer, distanceKm: distance(point, presence.position),
     }));
   }
-  res.json({ active, history, incoming, notices, radiusKm, online: Boolean(presence) });
+  res.json({
+    active, history, incoming, notices, radiusKm: options?.radiusKm ?? radiusKm, online: Boolean(presence),
+    realtimeRepairs: Boolean(options?.dispatch),
+    realtimeAvailability: Boolean(req.app.locals.infrastructure?.presence),
+  });
 }
 
 export async function readNotifications(req, res) {
@@ -141,17 +160,39 @@ export async function requestSupport(req, res) {
   res.status(201).json({ id: ticket.id });
 }
 
+export async function acceptOffer(req, res) {
+  const account = mechanic(req);
+  const input = parseAcceptance(req.params.requestId, req.body);
+  check(!req.app.locals.repairOptions?.standalone, 'Assignment requires a MongoDB replica set.', 503);
+  const result = await acceptRequest(account._id, input);
+  res.status(200).json(result);
+}
+
 export async function respondToOffer(req, res) {
   const account = mechanic(req);
-  const presence = await livePosition(account._id);
-  check(presence, 'Go online before responding to a request.', 409);
+  const presence = await livePosition(req, account._id);
+  check(presence && presence.availability !== 'busy', 'Go online before responding to a request.', 409);
   const accept = req.params.action === 'accept';
+  if (req.app.locals.repairOptions?.dispatch) {
+    // The legacy proximity check cannot safely assign a persistent offer.
+    check(!accept, 'Use the current repair offer to accept this request.', 409);
+    await declineOffer(account._id, req.params.id, req.body?.offerId);
+    return res.status(204).end();
+  }
   const job = await Repair.findOneAndUpdate(
     { _id: req.params.id, ...nearby(account, presence.position) },
-    accept ? { $set: { mechanic: account._id, status: 'accepted' } } : { $addToSet: { declinedBy: account._id } },
+    accept ? { $set: { mechanic: account._id, status: 'accepted', assignedAt: new Date() }, $inc: { version: 1 } }
+      : { $addToSet: { declinedBy: account._id } },
   );
   check(job, 'This request is no longer available.', 409);
-  if (accept) await notify(job.customer, 'Mechanic assigned', `${account.name} accepted your repair request.`);
+  if (accept) {
+    // The existing assignment already succeeded. The next fix also rechecks
+    // active repairs if the disposable index is temporarily unavailable.
+    await req.app.locals.infrastructure?.presence?.markBusy(account._id).catch(() => {
+      console.warn('Could not remove assigned mechanic from the availability index.');
+    });
+    await notify(job.customer, 'Mechanic assigned', `${account.name} accepted your repair request.`);
+  }
   res.status(204).end();
 }
 
@@ -190,10 +231,12 @@ export async function advanceRepair(req, res) {
     Object.assign(changes, { amountPaise, payment, completedAt: new Date() });
     if (payment !== 'Pending') changes.paidAt = changes.completedAt;
   }
-  const job = await Repair.findOneAndUpdate(
-    { _id: req.params.id, mechanic: account._id, status: stages[index - 1] },
-    { $set: changes, ...(status === 'completed' ? { $unset: { photos: 1, position: 1, messages: 1 } } : {}) },
-  );
+  const filter = { _id: req.params.id, mechanic: account._id, status: stages[index - 1] };
+  const update = { $set: changes, $inc: { version: 1 } };
+  if (status === 'completed') update.$unset = { photos: 1, position: 1, location: 1, messages: 1 };
+  const job = status === 'completed'
+    ? await finishRepair(filter, update, req.app.locals.repairOptions?.standalone)
+    : await Repair.findOneAndUpdate(filter, update);
   check(job, 'This repair has already changed. Refresh and try again.', 409);
   await notify(job.customer, 'Repair update', `Service status: ${status.replaceAll('_', ' ')}.`);
   res.status(204).end();
@@ -224,9 +267,11 @@ export async function reviewRepair(req, res) {
 }
 
 export async function cancelRepair(req, res) {
-  const job = await Repair.findOneAndUpdate(
-    { _id: req.params.id, customer: req.account._id, status: 'requested' },
-    { $set: { status: 'cancelled' }, $unset: { position: 1, photos: 1 } },
+  const job = await finishRepair(
+    { _id: req.params.id, customer: req.account._id, status: 'requested',
+      mechanic: null, assignedMechanicId: null, assignedAt: null },
+    { $set: { status: 'cancelled' }, $inc: { version: 1 }, $unset: { position: 1, location: 1, photos: 1 } },
+    req.app.locals.repairOptions?.standalone,
   );
   check(job, 'Only unassigned requests can be cancelled.', 409);
   res.status(204).end();

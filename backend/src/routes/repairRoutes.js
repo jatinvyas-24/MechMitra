@@ -1,15 +1,22 @@
 import { Router, json } from 'express';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { limitRepair } from '../middleware/dispatchLimits.js';
 import * as repair from '../controllers/repairController.js';
 
 const router = Router();
-router.use(requireAuth, repair.loadAccount);
-router.use((_req, res, next) => {
+export const requestRoutes = Router();
+
+function noStore(_req, res, next) {
   res.set('Cache-Control', 'no-store');
   next();
-});
+}
 
-router.post('/', json({ limit: '5mb' }), repair.createRepair);
+requestRoutes.post('/:requestId/accept', requireAuth, noStore, limitRepair('accept', 60), repair.loadAccount,
+  json({ limit: '16kb' }), repair.acceptOffer);
+router.use(requireAuth, noStore);
+
+router.post('/', limitRepair('create', 24), repair.loadAccount, json({ limit: '5mb' }), repair.createRepair);
+router.use(repair.loadAccount);
 router.use(json({ limit: '16kb' }));
 router.get('/mine', repair.customerRepair);
 router.get('/dashboard', repair.dashboard);

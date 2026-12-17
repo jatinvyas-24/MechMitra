@@ -29,6 +29,10 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
     mechanicProfile: mechanicProfileSchema,
+    // Private dispatch state. A session may expire while a job stays reserved.
+    activeRequestId: { type: mongoose.Schema.Types.ObjectId, ref: 'Repair', select: false, index: { sparse: true } },
+    presenceOwner: { type: String, select: false },
+    onlineUntil: { type: Date, select: false },
     passwordHash: {
       type: String,
       required: true,
@@ -41,6 +45,9 @@ const userSchema = new mongoose.Schema(
 userSchema.set('toJSON', {
   transform(_document, result) {
     delete result.passwordHash;
+    delete result.activeRequestId;
+    delete result.presenceOwner;
+    delete result.onlineUntil;
     delete result.__v;
     return result;
   },

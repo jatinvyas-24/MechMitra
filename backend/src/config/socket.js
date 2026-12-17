@@ -2,9 +2,12 @@ import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import User from '../models/User.js';
 import { verifyAccessToken } from '../services/authService.js';
+import { registerPresence } from '../sockets/mechanicPresence.js';
+import { mechanicRoom, userRoom } from '../sockets/offerEvents.js';
 
-export function attachSocketServer(httpServer, origin) {
+export function attachSocketServer(httpServer, origin, presence, adapter) {
   const io = new Server(httpServer, {
+    ...(adapter && { adapter }),
     cors: { origin, credentials: true },
     allowRequest: (req, done) => done(null, !req.headers.origin || req.headers.origin === origin),
     serveClient: false,
@@ -30,8 +33,9 @@ export function attachSocketServer(httpServer, origin) {
 
   io.on('connection', (socket) => {
     const { userId, isMechanic, expiresAt } = socket.data;
-    socket.join('user:' + userId);
-    if (isMechanic) socket.join('mechanic:' + userId);
+    socket.join(userRoom(userId));
+    if (isMechanic) socket.join(mechanicRoom(userId));
+    registerPresence(socket, presence);
     const expiry = setTimeout(() => socket.disconnect(true), expiresAt - Date.now());
     expiry.unref();
     socket.once('disconnect', () => clearTimeout(expiry));

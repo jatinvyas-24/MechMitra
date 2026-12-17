@@ -6,6 +6,28 @@ MongoDB instance.
 See [Phase 1 infrastructure](PHASE1.md) for optional Kafka, Redis, authenticated
 Socket.IO, transaction readiness, local Docker Compose and verification commands.
 
+See [Phase 2 availability](PHASE2.md) for the mechanic switch, GPS heartbeats,
+Redis keys, socket events and tests. This can run on an existing standalone
+MongoDB server with only the Redis container.
+
+See [Phase 3 repair requests](PHASE3.md) for the transactional request API,
+the independent Kafka publisher, test commands and standalone compatibility.
+
+See [Phase 4 matching](PHASE4.md) for the Redis radius search, persistent
+offers, Kafka consumer group, batch publication and isolated integration test.
+
+See [Phase 5 notifications](PHASE5.md) for Redis-backed Socket.IO delivery,
+the notification worker, authenticated dashboard recovery and test commands.
+
+See [Phase 6 assignment](PHASE6.md) for the authenticated Accept endpoint,
+reservation and release rules, and concurrent HTTP integration tests.
+
+See [Phase 7 synchronization and expiration](PHASE7.md) for the request
+deadline, expiry worker, authenticated socket events and recovery tests.
+
+See [Phase 8 reliability and load tests](PHASE8.md) for measured latency,
+capacity, outage recovery, monitoring and deployment requirements.
+
 ## Setup
 
 1. Copy `.env.example` to `.env`.

@@ -62,7 +62,7 @@ export default function MechanicDashboard() {
   const [loggingOut, setLoggingOut] = useState(false);
   const repairs = useRepairs("dashboard");
   const { data, error, refresh, clearError } = repairs;
-  const availability = useAvailability(refresh);
+  const availability = useAvailability(repairs);
   const { tracking, point, stopping, start, stop } = availability;
   const counts = {
     inbox: data?.incoming.length, wrench: data?.active ? 1 : 0,
@@ -128,8 +128,11 @@ export default function MechanicDashboard() {
             <button role="switch" aria-label="Online availability" aria-checked={tracking} disabled={stopping}
               onClick={() => tracking ? stop() : start()} aria-describedby="availability-description"
               className="flex min-h-11 items-center gap-2 text-xs font-bold sm:text-sm">
-              {tracking ? point ? "Online" : "Locating…" : "Offline"}
-              <span className={`flex h-6 w-11 items-center rounded-full p-1 transition ${tracking ? "bg-emerald-600" : "bg-slate-400"}`}>
+              <span aria-live="polite">
+                {!tracking ? "Offline" : availability.reconnecting ? "Reconnecting…" : !point ? "Locating…"
+                  : data?.active || availability.busy ? "Busy" : "Online"}
+              </span>
+              <span className={`flex h-6 w-11 items-center rounded-full p-1 transition ${tracking ? point ? "bg-emerald-600" : "bg-amber-500" : "bg-slate-400"}`}>
                 <span className={`size-4 rounded-full bg-white transition-transform ${tracking ? "translate-x-5" : ""}`} />
               </span>
             </button>
@@ -152,6 +155,11 @@ export default function MechanicDashboard() {
               <InfoIcon name="refresh" className="size-4" /><span className="hidden sm:inline">Refresh</span>
             </button>
           </div>
+          {repairs.notice && (
+            <p role="status" className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-medium text-cyan-900">
+              {repairs.notice}
+            </p>
+          )}
           {(error || availability.error) && (
             <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
               {error || availability.error}

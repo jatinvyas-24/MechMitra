@@ -33,7 +33,9 @@ export default function CustomerRepair({ repairs, newRequest }) {
   return (
     <div className="space-y-5">
       <section className={panel}>
-        <p className="font-bold text-cyan-800" aria-live="polite">{statuses[job.status]}</p>
+        <p className="font-bold text-cyan-800" aria-live="polite">
+          {job.status === "accepted" ? "Mechanic assigned" : statuses[job.status]}
+        </p>
         <h1 className="mt-2 break-words text-2xl font-extrabold">{job.problem}</h1>
         <p className="mt-1 text-sm text-slate-600">{job.vehicleType} · {job.preference} priority</p>
         {waiting && (

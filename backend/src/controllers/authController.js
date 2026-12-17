@@ -4,9 +4,9 @@ import Notification from '../models/Notification.js';
 import PendingRegistration from '../models/PendingRegistration.js';
 import PasswordReset from '../models/PasswordReset.js';
 import RefreshSession from '../models/RefreshSession.js';
-import Repair from '../models/Repair.js';
+import Repair, { activeStatuses, searchable } from '../models/Repair.js';
 import User from '../models/User.js';
-import { supportedVehicles } from '../models/mechanicProfileSchema.js';
+import { supportedVehicles, validExpertise } from '../models/mechanicProfileSchema.js';
 import {
   consumeVerificationCode,
   createPendingRegistration,
@@ -119,7 +119,7 @@ function parseMechanicDetails(body) {
     throw new AuthError('Enter a valid mobile number.', 400);
   }
 
-  const { workshopName = '', serviceArea, vehicleTypes } = body?.mechanicProfile ?? {};
+  const { workshopName = '', serviceArea, vehicleTypes, serviceTypes } = body?.mechanicProfile ?? {};
   if (typeof workshopName !== 'string' || workshopName.trim().length > 100) {
     throw new AuthError('Workshop name must be at most 100 characters.', 400);
   }
@@ -131,10 +131,16 @@ function parseMechanicDetails(body) {
     || new Set(vehicleTypes).size !== vehicleTypes.length) {
     throw new AuthError('Select bikes, cars or both.', 400);
   }
+  if (serviceTypes !== undefined && !validExpertise(serviceTypes)) {
+    throw new AuthError('Choose one or more distinct supported services.', 400);
+  }
 
   return {
     mobileNumber,
-    mechanicProfile: { workshopName: workshopName.trim(), serviceArea: serviceArea.trim(), vehicleTypes },
+    mechanicProfile: {
+      workshopName: workshopName.trim(), serviceArea: serviceArea.trim(), vehicleTypes,
+      ...(serviceTypes && { serviceTypes }),
+    },
   };
 }
 
@@ -283,7 +289,7 @@ export async function getCurrentUser(request, response) {
 
 async function checkForOpenRepair(userId) {
   const openRepair = await Repair.findOne({
-    customer: userId, status: { $nin: ['completed', 'cancelled'] },
+    customer: userId, $or: [searchable(), { status: { $in: activeStatuses } }],
   }).select('_id');
   if (openRepair) {
     throw new AuthError('Finish your current repair request before switching to a mechanic account.', 409);
@@ -335,9 +341,13 @@ export async function verifyMechanicProfile(request, response) {
 }
 
 export async function updateMechanicProfile(request, response) {
+  // Older clients omit expertise. Updating individual fields preserves it.
+  const { mobileNumber, mechanicProfile } = parseMechanicDetails(request.body);
+  const updates = { mobileNumber };
+  for (const [field, value] of Object.entries(mechanicProfile)) updates['mechanicProfile.' + field] = value;
   const user = await User.findOneAndUpdate(
     { _id: request.auth.userId, mechanicProfile: { $exists: true } },
-    { $set: parseMechanicDetails(request.body) },
+    { $set: updates },
     { returnDocument: 'after', runValidators: true },
   );
   if (!user) throw new AuthError('A mechanic profile is required.', 403);

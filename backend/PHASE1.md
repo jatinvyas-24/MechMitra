@@ -69,12 +69,13 @@ docker compose exec redis redis-cli ping
 docker compose exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary"
 ```
 
-The original health response stays unchanged. Readiness returns 200 when
-configured dependencies and the HTTP/Socket.IO listener are ready, or 503 during
-degradation and shutdown. Disabled Kafka and Redis are reported as disabled.
+The original health response stays unchanged. Readiness checks MongoDB,
+configured Redis and the HTTP/Socket.IO listener. Since Phase 3 an unavailable
+broker is reported as `checks.kafka: false` while the API can still commit
+requests. Disabled Kafka and Redis are reported as disabled.
 A standalone MongoDB can serve the original API with `transactions: false` only
 when dispatch infrastructure is disabled. Enabled startup rejects an incompatible
-topology and fails if the required connections or topics cannot be established.
+topology. The [Phase 3 worker](PHASE3.md) checks the Kafka topics before publishing.
 
 On Node 24.12, KafkaJS 2.2.4 issued a `TimeoutNegativeWarning` from its internal
 request queue during local verification. The warning remains visible. Check the
@@ -109,8 +110,9 @@ Never commit credentials. For production use a private network, HTTPS/WSS,
 authenticated TLS MongoDB and Redis (`rediss://`), and TLS/SASL Kafka.
 Provision topics with a separate authorized identity using `npm run infra:topics`.
 This command needs only `DISPATCH_INFRA_ENABLED=true`, `NODE_ENV` and Kafka settings.
-The production API checks existing topics and needs metadata, describe-config
-and producer permissions. Local development also creates missing topics on startup.
+The production API and publisher need topic metadata and describe-config
+permissions. The Phase 3 publisher also needs producer permissions. Local
+development creates missing topics on startup.
 The provisioner never deletes or rewrites topics. Investigate incompatible
 partition counts, ISR or replication with the cluster operator. KafkaJS and Redis
 limit connection retries. A supervisor should restart unhealthy processes after
@@ -175,5 +177,5 @@ processing. No automatic dead-letter forwarding is installed.
 - `npm run test:infra` exercises validation, contracts, commit behavior, health and
   real Socket.IO clients with an isolated account lookup. `npm run smoke:infra`
   targets only the Compose loopback ports. It commits a read-only MongoDB
-  transaction, provisions and checks topics, connects the producer, pings Redis
+  transaction, provisions and checks topics, pings Redis
   and checks HTTP readiness and draining. It publishes no business records.

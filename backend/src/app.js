@@ -5,7 +5,7 @@ import authRoutes from './routes/authRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import passwordResetRoutes from './routes/passwordResetRoutes.js';
-import repairRoutes from './routes/repairRoutes.js';
+import repairRoutes, { requestRoutes } from './routes/repairRoutes.js';
 import serviceRequestRoutes from './routes/serviceRequestRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -16,6 +16,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use('/api/repairs', repairRoutes);
+app.use('/api/v1/requests', requestRoutes);
 app.use(express.json({ limit: '16kb' }));
 app.use(cookieParser());
 

@@ -17,8 +17,12 @@ function Empty({ title, children, action, onClick }) {
 
 export function Incoming({ repairs, availability, go, compact }) {
   const { data: { incoming, active, radiusKm }, run, busy } = repairs;
-  async function respond(id, action) {
-    if (await run("/" + id + "/" + action) && action === "accept") go("wrench");
+  async function respond(job, action) {
+    const body = job.offerId ? { offerId: job.offerId } : {};
+    const result = job.offerId && action === "accept"
+      ? await repairs.acceptOffer(job)
+      : await run("/" + job._id + "/" + action, body);
+    if (result && action === "accept") go("wrench");
   }
   return (
     <section className={panel}>
@@ -32,14 +36,14 @@ export function Incoming({ repairs, availability, go, compact }) {
         <Empty title="You’re offline" action="Go online" onClick={availability.start}>
           Allow location access to see requests within {radiusKm} km. Only your assigned customer can track your trip.
         </Empty>
-      ) : !incoming.length ? (
-        <Empty title={availability.point ? "Waiting for nearby requests" : "Finding your location…"}>
+      ) : !availability.point || !incoming.length ? (
+        <Empty title={availability.reconnecting ? "Reconnecting…" : availability.point ? "Waiting for nearby requests" : "Finding your location…"}>
           New requests for your vehicle types appear here automatically.
         </Empty>
       ) : (
-        <ul className="mt-2 divide-y divide-slate-100">
+        <ul className="mt-2 divide-y divide-slate-100" aria-live="polite">
           {incoming.slice(0, compact ? 3 : undefined).map((job) => (
-            <li key={job._id} className="flex flex-wrap items-center gap-3 py-4">
+            <li key={job.offerId ?? job._id} className="flex flex-wrap items-center gap-3 py-4">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-[#103a5a]">
                 <InfoIcon name={job.vehicleType.toLowerCase()} className="size-6" />
               </span>
@@ -48,11 +52,15 @@ export function Incoming({ repairs, availability, go, compact }) {
                   <h4 className="break-all font-bold">{job.problem}</h4>
                   {job.preference === "Urgent" && <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">Urgent</span>}
                 </div>
-                <p className="mt-1 text-sm text-slate-600">{job.vehicleType} · {job.distanceKm} km away · {timeLabel(job.createdAt)}</p>
+                {job.description && <p className="mt-1 break-words text-sm text-slate-700">{job.description}</p>}
+                <p className="mt-1 text-sm text-slate-600">
+                  {job.vehicleType} · {job.distanceKm < 0.1 ? "Under 100 m" : "About " + job.distanceKm + " km"} away ·{" "}
+                  {job.expiresAt ? <time dateTime={job.expiresAt}>Expires {timeLabel(job.expiresAt)}</time> : timeLabel(job.createdAt)}
+                </p>
               </div>
               <div className="flex gap-2">
-                <button disabled={busy} className={secondary} onClick={() => respond(job._id, "decline")}>Decline</button>
-                <button disabled={busy} className={primary} onClick={() => respond(job._id, "accept")}>Accept</button>
+                <button disabled={busy} className={secondary} onClick={() => respond(job, "decline")}>Decline</button>
+                <button disabled={busy} className={primary} onClick={() => respond(job, "accept")}>Accept</button>
               </div>
             </li>
           ))}

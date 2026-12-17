@@ -14,14 +14,15 @@ mongoose.set('autoIndex', false);
 const { default: app } = await import('../src/app.js');
 const config = infrastructureConfig({
   DISPATCH_INFRA_ENABLED: 'true',
-  KAFKA_BROKERS: '127.0.0.1:9092',
-  REDIS_URL: 'redis://127.0.0.1:16379',
+  KAFKA_BROKERS: process.argv.includes('--audit') || process.argv.includes('--test-broker')
+    ? '127.0.0.1:19092' : '127.0.0.1:9092',
+  REDIS_URL: (process.argv.includes('--audit') ? 'redis://127.0.0.1:16389' : 'redis://127.0.0.1:16379'),
 });
 
 const server = createServer(app);
 const runtime = createInfrastructure(config);
 app.locals.infrastructure = runtime;
-app.locals.io = attachSocketServer(server, config.origin);
+app.locals.io = attachSocketServer(server, config.origin, runtime.presence);
 let stage = 'MongoDB';
 try {
   await connectDatabase();

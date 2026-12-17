@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { useRepairs } from "../repairs/useRepairs";
+import { prepareSubmission } from "../repairs/repairSubmission";
 import CustomerRepair from "../repairs/CustomerRepair";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
@@ -225,7 +226,8 @@ export default function Request() {
   const repairs = useRepairs("mine");
   const [dismissed, setDismissed] = useState(null);
   const job = repairs.data?.job;
-  const showJob = job && job.status !== "cancelled" && job._id !== dismissed;
+  const expired = job?.dispatchStatus === "EXPIRED" || job?.status === "expired";
+  const showJob = job && !expired && job.status !== "cancelled" && job._id !== dismissed;
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
@@ -241,7 +243,10 @@ export default function Request() {
         ) : showJob ? (
           <CustomerRepair key={job._id} repairs={repairs} newRequest={() => setDismissed(job._id)} />
         ) : (
-          <RequestForm repairs={repairs} user={user} service={service} />
+          <>
+            {expired && <p role="status" className="mb-5 text-sm text-slate-600">Your last request expired. You can send another request below.</p>}
+            <RequestForm repairs={repairs} user={user} service={service} />
+          </>
         )}
       </main>
       <Footer />
@@ -256,10 +261,12 @@ function RequestForm({ repairs, user, service }) {
   const [errors, setErrors] = useState({});
   const [files, setFiles] = useState([]);
   const [preparing, setPreparing] = useState(false);
+  const submitting = useRef(false);
+  const attempt = useRef(null);
   const locating = location.status === "loading";
   const located = location.status === "success";
 
-  function getLocation() {
+  async function getLocation() {
     setErrors((current) => ({ ...current, location: "" }));
     if (!navigator.geolocation) {
       setLocation({ status: "error", message: "Location access is unavailable. Use a supported browser on a secure connection." });
@@ -268,19 +275,21 @@ function RequestForm({ repairs, user, service }) {
 
     setLocation({ status: "loading" });
     try {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords: { latitude, longitude } }) => setLocation({ status: "success", latitude, longitude }),
-        ({ code }) => setLocation({ status: "error", message: locationErrors[code] || "Could not find your location. Try again." }),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-      );
-    } catch {
-      setLocation({ status: "error", message: "Check your browser’s location permissions and try again." });
+      const { coords: { latitude, longitude } } = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+      });
+      const fix = { status: "success", latitude, longitude };
+      setLocation(fix);
+      return fix;
+    } catch (error) {
+      setLocation({ status: "error", message: locationErrors[error.code] || "Could not find your location. Try again." });
+      return null;
     }
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!user || locating || preparing || repairs.busy) return;
+    if (!user || locating || submitting.current || repairs.busy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const issues = {};
@@ -289,7 +298,6 @@ function RequestForm({ repairs, user, service }) {
     if (problemType === "Other" && !data.get("otherProblem")?.trim()) {
       issues.otherProblem = "Please specify your problem.";
     }
-    if (!located) issues.location = location.message || "Get your current location to continue.";
     if (!data.get("preference")) issues.preference = "Choose a service preference.";
 
     const firstError = Object.keys(issues)[0];
@@ -298,22 +306,26 @@ function RequestForm({ repairs, user, service }) {
       form.querySelector(`[name="${firstError}"]`)?.focus();
       return;
     }
+    submitting.current = true;
     setPreparing(true);
     try {
-      const photos = [];
-      for (const file of files) photos.push(await preparePhoto(file));
-      const result = await repairs.run("", {
-        vehicleType: data.get("vehicleType"),
-        problem: problemType === "Other" ? data.get("otherProblem").trim() : problemType,
-        description: data.get("description"),
-        preference: data.get("preference"),
-        position: [location.longitude, location.latitude],
-        photos,
+      const submission = await prepareSubmission(attempt.current, {
+        fields: {
+          vehicleType: data.get("vehicleType"),
+          ...(repairs.data?.transactionalRepairs !== false && { serviceType: problemType }),
+          problem: problemType === "Other" ? data.get("otherProblem").trim() : problemType,
+          description: data.get("description"), preference: data.get("preference"),
+        },
+        files, location, preparePhoto, locate: getLocation,
       });
+      if (!submission) return;
+      attempt.current = submission;
+      const result = await repairs.run("", submission.body, "POST", { "Idempotency-Key": submission.key });
       if (result) window.scrollTo({ top: 0, behavior: "instant" });
     } catch {
       setErrors({ photos: "Could not prepare your photos. Please remove them and try again." });
     } finally {
+      submitting.current = false;
       setPreparing(false);
     }
   }
@@ -391,7 +403,7 @@ function RequestForm({ repairs, user, service }) {
                 </span>
               )}
               <button
-                type="button" name="location" onClick={getLocation} disabled={locating} aria-describedby="location-error"
+                type="button" name="location" onClick={getLocation} disabled={locating || preparing} aria-describedby="location-error"
                 className={`inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50/60 px-4 text-sm font-bold text-cyan-800 transition hover:border-cyan-500 hover:bg-cyan-50 focus-visible:ring-4 focus-visible:ring-cyan-100 disabled:cursor-wait ${located ? "sm:ml-auto sm:w-auto" : ""}`}
               >
                 {locating ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
