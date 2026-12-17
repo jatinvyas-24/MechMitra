@@ -58,7 +58,7 @@ function App() {
       <Route path="/services/car-repair" element={<CarRepair />} />
       <Route path="/services/engine-repair" element={<EngineRepair />} />
       <Route path="/services/tyre-repair" element={<TyreRepair />} />
-
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
